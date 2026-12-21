@@ -229,6 +229,20 @@ async function cacheFallbackResponse(region: string, puuid: string, cache: Playe
   });
 }
 
+// Icons are baked into cached matches at ingestion time, so games cached before
+// a set's art was available (e.g. a new set not yet in CommunityDragon) keep an
+// empty icon forever. Champion ids are stored, so re-resolve any missing icons
+// on the way out.
+async function backfillChampionIcons(matches: CachedMatch[]): Promise<CachedMatch[]> {
+  if (!matches.some((m) => m.champions.some((c) => c.id && !c.icon))) return matches;
+  const nameMaps = await getTftNameMaps().catch(() => null);
+  if (!nameMaps) return matches;
+  return matches.map((m) => ({
+    ...m,
+    champions: m.champions.map((c) => (c.icon || !c.id ? c : { ...c, icon: lookupIconUrl(nameMaps, 'champions', c.id) })),
+  }));
+}
+
 function summarizeMatches(matches: CachedMatch[]) {
   const sorted = [...matches].sort((a, b) => b.playedAt - a.playedAt);
 
@@ -405,7 +419,7 @@ export async function GET(request: Request) {
           isCaughtUp: true,
           fetchedNewGames: 0,
           summary,
-          matches: playerMatches,
+          matches: await backfillChampionIcons(playerMatches),
           rank,
           rankHistory,
         });
@@ -464,7 +478,7 @@ export async function GET(request: Request) {
         fetchedNewGames: newCached.length,
         isCaughtUp: missingDetailIds.length <= toFetch.length,
         summary,
-        matches: playerMatches,
+        matches: await backfillChampionIcons(playerMatches),
         rank,
         rankHistory,
       });
@@ -595,7 +609,7 @@ export async function GET(request: Request) {
       cooldownMs: BACKFILL_COOLDOWN_MS,
       lastFetchedAt: cached?.lastFetchedAt ?? null,
       summary,
-      matches: playerMatches,
+      matches: await backfillChampionIcons(playerMatches),
       rank,
       rankHistory,
     });
