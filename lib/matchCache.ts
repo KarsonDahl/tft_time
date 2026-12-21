@@ -184,6 +184,29 @@ export async function clearPlayerCache(puuid: string): Promise<void> {
   rankMemoryStore.delete(puuid);
 }
 
+/**
+ * Drops the stored details of the player's most recent `count` matches while
+ * keeping their ids in `cachedMatchIds`, so the next fetch-missing run
+ * re-downloads just those matches. Older matches, rank history and the name
+ * mapping are left untouched. Returns how many matches were removed.
+ */
+export async function clearRecentMatches(puuid: string, count: number): Promise<number> {
+  const cache = await getCache(puuid);
+  if (!cache?.matches?.length) return 0;
+
+  const removeIds = new Set(
+    [...cache.matches]
+      .sort((a, b) => b.playedAt - a.playedAt)
+      .slice(0, count)
+      .map((m) => m.id),
+  );
+  await setCache(puuid, {
+    ...cache,
+    matches: cache.matches.filter((m) => !removeIds.has(m.id)),
+  });
+  return removeIds.size;
+}
+
 // ── Riot ID → PUUID lookup ──────────────────────────────────────────────────
 // Lets the route resolve a player's cached data straight from Redis, without
 // depending on the (frequently rotated) Riot API key being valid.
