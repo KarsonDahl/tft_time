@@ -15,6 +15,9 @@ import {
 import { formatRoundLabel } from '@/lib/tftFormat';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// Placement 1 (best) → 8 (worst): greens for top 4, reds for bottom 4.
+const PLACEMENT_COLORS = ['#16a34a', '#22c55e', '#4ade80', '#86efac', '#fca5a5', '#f87171', '#ef4444', '#b91c1c'];
+const placementColor = (p: number) => PLACEMENT_COLORS[Math.min(8, Math.max(1, Math.round(p))) - 1];
 const ORDINALS = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 
 function Card({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
@@ -88,19 +91,35 @@ function TrendChart({ matches }: { matches: AnalyticsMatch[] }) {
           setHover(Math.min(points.length - 1, Math.max(0, idx)));
         }}
       >
-        {[1, 4.5, 8].map((v) => (
+        {[1, 4, 8].map((v) => (
           <g key={v}>
-            <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} className="stroke-base-content/15" strokeDasharray={v === 4.5 ? '4 4' : undefined} />
+            <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} className={v === 4 ? 'stroke-base-content/40' : 'stroke-base-content/15'} strokeDasharray={v === 4 ? '4 4' : undefined} />
             <text x={pad.l - 6} y={y(v) + 3} textAnchor="end" className="fill-base-content/60 text-[10px]">
-              {v === 4.5 ? 'top 4' : v}
+              {v}
             </text>
           </g>
         ))}
         <path d={path} fill="none" className="stroke-primary" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        {/* Each game: connector to the trend (green = beat the average, red = worse) and a dot colored by placement. */}
+        {points.map((p, i) => (
+          <g key={i}>
+            <line
+              x1={x(i)}
+              x2={x(i)}
+              y1={y(p.placement)}
+              y2={y(p.avgPlacement)}
+              stroke={p.placement < p.avgPlacement ? '#22c55e' : p.placement > p.avgPlacement ? '#ef4444' : 'transparent'}
+              strokeWidth={1.5}
+              strokeOpacity={0.7}
+            />
+            <circle cx={x(i)} cy={y(p.placement)} r={3.5} fill={placementColor(p.placement)} className="stroke-base-100" strokeWidth={1} />
+          </g>
+        ))}
         {active ? (
           <g>
             <line x1={x(active.index)} x2={x(active.index)} y1={pad.t} y2={H - pad.b} className="stroke-base-content/30" />
             <circle cx={x(active.index)} cy={y(active.avgPlacement)} r={4} className="fill-primary stroke-base-100" strokeWidth={2} />
+            <circle cx={x(active.index)} cy={y(active.placement)} r={5} fill={placementColor(active.placement)} className="stroke-base-content" strokeWidth={1.5} />
           </g>
         ) : null}
         <text x={pad.l} y={H - 6} className="fill-base-content/60 text-[10px]">oldest</text>
@@ -109,6 +128,7 @@ function TrendChart({ matches }: { matches: AnalyticsMatch[] }) {
       {active ? (
         <div className="pointer-events-none absolute right-2 top-0 rounded-lg border border-base-300 bg-base-100 px-3 py-2 text-xs shadow">
           <p className="font-semibold">{new Date(active.playedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · game {active.index + 1}</p>
+          <p className="tabular-nums text-base-content/70">Placement {ORDINALS[active.placement - 1] ?? active.placement}</p>
           <p className="tabular-nums text-base-content/70">Avg placement {active.avgPlacement.toFixed(2)}</p>
           <p className="tabular-nums text-base-content/70">Top 4 rate {active.top4Rate.toFixed(0)}%</p>
         </div>
@@ -210,7 +230,7 @@ export default function AnalyticsTab({ matches }: { matches: AnalyticsMatch[] })
         <Stat label="Win rate" value={`${placement.winRate.toFixed(1)}%`} />
       </section>
 
-      <Card title="Placement trend" subtitle="Rolling average of your last 10 games. Higher on the chart is better; the dashed line is the top-4 cutoff.">
+      <Card title="Placement trend" subtitle="Each dot is a game, colored by placement. Lines link it to your rolling 10-game average: green if you beat it, red if you finished worse. Higher is better; the dashed line is 4th place.">
         <TrendChart matches={matches} />
       </Card>
 
