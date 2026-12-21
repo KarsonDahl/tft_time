@@ -15,8 +15,10 @@ import {
 import { formatRoundLabel } from '@/lib/tftFormat';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-// Placement 1 (best) → 8 (worst): greens for top 4, reds for bottom 4.
-const PLACEMENT_COLORS = ['#16a34a', '#22c55e', '#4ade80', '#86efac', '#fca5a5', '#f87171', '#ef4444', '#b91c1c'];
+// Placement 1 (best) → 8 (worst): gold, silver, bronze, then green for 4th and fading reds for the bottom half.
+const PLACEMENT_COLORS = ['#facc15', '#cbd5e1', '#cd7f32', '#4ade80', '#fca5a5', '#f87171', '#ef4444', '#b91c1c'];
+const hourLabel = (h: number) => `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? 'a' : 'p'}`;
+const hourRange = (h: number) => `${hourLabel(h).replace(/([ap])$/, ' $1m').toUpperCase()}`;
 const placementColor = (p: number) => PLACEMENT_COLORS[Math.min(8, Math.max(1, Math.round(p))) - 1];
 const ORDINALS = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 
@@ -40,7 +42,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 /** Vertical bar chart. Each bar carries a native tooltip (title) and a visible value. */
-function Columns({ items, format = (v: number) => String(v) }: { items: Array<{ label: string; value: number; tip: string }>; format?: (v: number) => string }) {
+function Columns({ items, format = (v: number) => String(v) }: { items: Array<{ label: string; value: number; tip: string; color?: string }>; format?: (v: number) => string }) {
   const max = Math.max(1, ...items.map((i) => i.value));
   return (
     <div className="flex h-40 items-end gap-1.5" role="img" aria-label="Bar chart">
@@ -48,10 +50,10 @@ function Columns({ items, format = (v: number) => String(v) }: { items: Array<{ 
         <div key={item.label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={item.tip}>
           <span className="text-[10px] tabular-nums text-base-content/60">{item.value > 0 ? format(item.value) : ''}</span>
           <div
-            className="w-full rounded-t-md bg-primary"
-            style={{ height: `${(item.value / max) * 100}%`, minHeight: item.value > 0 ? 3 : 0 }}
+            className={`w-full rounded-t-md ${item.color ? '' : 'bg-primary'}`}
+            style={{ height: `${(item.value / max) * 100}%`, minHeight: item.value > 0 ? 3 : 0, backgroundColor: item.color }}
           />
-          <span className="w-full truncate text-center text-[10px] text-base-content/60">{item.label}</span>
+          <span className="flex h-3 w-0 justify-center whitespace-nowrap text-[10px] text-base-content/60">{item.label}</span>
         </div>
       ))}
     </div>
@@ -239,6 +241,7 @@ export default function AnalyticsTab({ matches }: { matches: AnalyticsMatch[] })
           <Columns
             items={placement.distribution.map((count, i) => ({
               label: ORDINALS[i],
+              color: placementColor(i + 1),
               value: count,
               tip: `${ORDINALS[i]}: ${count} game${count === 1 ? '' : 's'} (${placement.games ? ((count / placement.games) * 100).toFixed(0) : 0}%)`,
             }))}
@@ -293,9 +296,9 @@ export default function AnalyticsTab({ matches }: { matches: AnalyticsMatch[] })
             <p className="mb-2 text-xs font-semibold text-base-content/70">Games by start hour</p>
             <Columns
               items={time.byHour.map((count, h) => ({
-                label: h % 3 === 0 ? String(h) : '',
+                label: h % 3 === 0 ? hourLabel(h) : '',
                 value: count,
-                tip: `${h}:00–${h}:59: ${count} games`,
+                tip: `${hourRange(h)}–${hourRange((h + 1) % 24)}: ${count} game${count === 1 ? '' : 's'}`,
               }))}
               format={() => ''}
             />
