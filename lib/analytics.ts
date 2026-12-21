@@ -46,7 +46,7 @@ export function placementStats(matches: AnalyticsMatch[]): PlacementStats {
     };
 }
 
-export type TrendPoint = { index: number; playedAt: number; avgPlacement: number; top4Rate: number };
+export type TrendPoint = { index: number; playedAt: number; placement: number; avgPlacement: number; top4Rate: number };
 
 /** Rolling average over the previous `window` games, oldest → newest. */
 export function rollingTrend(matches: AnalyticsMatch[], window = 10): TrendPoint[] {
@@ -56,6 +56,7 @@ export function rollingTrend(matches: AnalyticsMatch[], window = 10): TrendPoint
         return {
             index: i,
             playedAt: m.playedAt,
+            placement: m.placement,
             avgPlacement: mean(slice.map((s) => s.placement)),
             top4Rate: (slice.filter((s) => isTop4(s.placement)).length / slice.length) * 100,
         };
