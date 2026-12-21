@@ -503,111 +503,7 @@ export default function Home() {
               </div>
   ) : null;
 
-  return (
-    <main className="min-h-screen bg-base-200 text-base-content">
-      <section className="mx-auto flex min-h-screen max-w-7xl flex-col gap-8 px-6 py-10 lg:px-10">
-        <header className="rounded-3xl bg-base-100 p-8 shadow-xl">
-          <p className="text-sm uppercase tracking-[0.35em] text-primary">TFT Time</p>
-          <h1 className="mt-3 text-4xl font-black md:text-5xl">Track your TFT hours, placements, and progress.</h1>
-          <p className="mt-4 max-w-3xl text-base-content/80">
-            This dashboard now loads a Riot stats response through the app route, with a demo fallback until your API key is configured.
-          </p>
-        </header>
-
-        <article className="rounded-3xl bg-base-100 p-6 shadow-xl">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <h2 className="text-xl font-semibold">Search TFT stats</h2>
-              <p className="text-sm text-base-content/70">Enter a summoner name to pull the latest time-based summary.</p>
-            </div>
-            <div className="flex flex-col gap-3 lg:flex-row">
-              <input
-                value={summoner}
-                onChange={(event) => setSummoner(event.target.value)}
-                className="input input-bordered w-full lg:w-80"
-                placeholder="Summoner name"
-              />
-              <select
-                value={region}
-                onChange={(event) => setRegion(event.target.value)}
-                className="select select-bordered w-full lg:w-40"
-              >
-                <option value="na1">NA</option>
-                <option value="euw1">EUW</option>
-                <option value="eun1">EUNE</option>
-                <option value="kr">KR</option>
-                <option value="jp1">JP</option>
-                <option value="br1">BR</option>
-                <option value="la1">LAN</option>
-                <option value="la2">LAS</option>
-                <option value="oc1">OC</option>
-                <option value="tr1">TR</option>
-                <option value="ru">RU</option>
-              </select>
-              <button className="btn btn-primary" onClick={() => void loadStats('auto')} disabled={loading}>
-                {loading ? 'Loading…' : 'Load stats'}
-              </button>
-              <button className="btn btn-outline btn-warning" onClick={() => void resetCache()} disabled={loading}>
-                {loading ? 'Clearing…' : 'Reset last 10'}
-              </button>
-              {hasMoreMatchesToAdd ? (
-                <button
-                  className="btn btn-outline btn-secondary"
-                  onClick={() => void loadStats('fetch-missing')}
-                  disabled={loading || !data}
-                >
-                  {trackingMore ? 'Adding matches…' : 'Add new matches'}
-                </button>
-              ) : (
-                <button
-                  className="btn btn-outline"
-                  onClick={() => void loadStats('refresh')}
-                  disabled={loading}
-                  title="Ask Riot for brand-new games beyond what's cached"
-                >
-                  Check Riot for new games
-                </button>
-              )}
-            </div>
-          </div>
-          {error ? <p className="mt-4 text-sm text-error">{error}</p> : null}
-          <p className="mt-3 text-sm text-base-content/70">{loading ? 'Status: ' + statusMessage : statusMessage}</p>
-        </article>
-
-        <div role="tablist" className="tabs tabs-boxed w-fit bg-base-100 shadow">
-          {([['overview', 'Overview'], ['analytics', 'Analytics']] as const).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={pageView === key}
-              className={`tab ${pageView === key ? 'tab-active' : ''}`}
-              onClick={() => setPageView(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {pageView === 'analytics' ? (
-          <>
-            <article className="rounded-3xl bg-base-100 p-6 shadow-xl">
-              {setFilter ?? <p className="text-sm text-base-content/70">Load stats to choose sets.</p>}
-            </article>
-            <AnalyticsTab matches={filteredMatches} />
-          </>
-        ) : (
-          <>
-        <section className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
-          {summaryCards.map(([label, value]) => (
-            <article key={label} className="rounded-3xl bg-base-100 p-6 shadow-xl">
-              <p className="text-sm text-base-content/70">{label}</p>
-              <p className="mt-3 text-3xl font-bold">{value}</p>
-            </article>
-          ))}
-        </section>
-
-        {hasRankedHistory ? (
+  const rankedHistoryCard = hasRankedHistory ? (
           <article className="rounded-3xl bg-base-100 p-6 shadow-xl">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div>
@@ -753,35 +649,146 @@ export default function Home() {
               </div>
             )}
           </article>
-        ) : null}
+  ) : null;
+
+  const topChampionCard = (
+    <article className="rounded-3xl bg-base-100 p-6 shadow-xl">
+      <h3 className="text-lg font-semibold">Top champion</h3>
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="rounded-2xl border border-base-300 bg-base-200 p-4">
+          <p className="text-xs text-base-content/60">Selected sets</p>
+          <p className="mt-1 text-lg font-semibold">{filteredSummary?.topChampion ?? '—'}</p>
+        </div>
+        <div className="rounded-2xl border border-base-300 bg-base-200 p-4">
+          <p className="text-xs text-base-content/60">All time</p>
+          <p className="mt-1 text-lg font-semibold">{data?.summary.topChampion ?? 'Waiting for a search result…'}</p>
+        </div>
+      </div>
+    </article>
+  );
+
+  return (
+    <main className="min-h-screen bg-base-200 text-base-content">
+      <section className="mx-auto flex min-h-screen max-w-7xl flex-col gap-8 px-6 py-10 lg:px-10">
+        <header className="rounded-3xl bg-base-100 p-8 shadow-xl">
+          <p className="text-sm uppercase tracking-[0.35em] text-primary">TFT Time</p>
+          <h1 className="mt-3 text-4xl font-black md:text-5xl">Track your TFT hours, placements, and progress.</h1>
+          <p className="mt-4 max-w-3xl text-base-content/80">
+            This dashboard now loads a Riot stats response through the app route, with a demo fallback until your API key is configured.
+          </p>
+        </header>
+
+        <article className="rounded-3xl bg-base-100 p-6 shadow-xl">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <h2 className="text-xl font-semibold">Search TFT stats</h2>
+              <p className="text-sm text-base-content/70">Enter a summoner name to pull the latest time-based summary.</p>
+            </div>
+            <div className="flex flex-col gap-3 lg:flex-row">
+              <input
+                value={summoner}
+                onChange={(event) => setSummoner(event.target.value)}
+                className="input input-bordered w-full lg:w-80"
+                placeholder="Summoner name"
+              />
+              <select
+                value={region}
+                onChange={(event) => setRegion(event.target.value)}
+                className="select select-bordered w-full lg:w-40"
+              >
+                <option value="na1">NA</option>
+                <option value="euw1">EUW</option>
+                <option value="eun1">EUNE</option>
+                <option value="kr">KR</option>
+                <option value="jp1">JP</option>
+                <option value="br1">BR</option>
+                <option value="la1">LAN</option>
+                <option value="la2">LAS</option>
+                <option value="oc1">OC</option>
+                <option value="tr1">TR</option>
+                <option value="ru">RU</option>
+              </select>
+              <button className="btn btn-primary" onClick={() => void loadStats('auto')} disabled={loading}>
+                {loading ? 'Loading…' : 'Load stats'}
+              </button>
+              <button className="btn btn-outline btn-warning" onClick={() => void resetCache()} disabled={loading}>
+                {loading ? 'Clearing…' : 'Reset last 10'}
+              </button>
+              {hasMoreMatchesToAdd ? (
+                <button
+                  className="btn btn-outline btn-secondary"
+                  onClick={() => void loadStats('fetch-missing')}
+                  disabled={loading || !data}
+                >
+                  {trackingMore ? 'Adding matches…' : 'Add new matches'}
+                </button>
+              ) : (
+                <button
+                  className="btn btn-outline"
+                  onClick={() => void loadStats('refresh')}
+                  disabled={loading}
+                  title="Ask Riot for brand-new games beyond what's cached"
+                >
+                  Check Riot for new games
+                </button>
+              )}
+            </div>
+          </div>
+          {error ? <p className="mt-4 text-sm text-error">{error}</p> : null}
+          <p className="mt-3 text-sm text-base-content/70">{loading ? 'Status: ' + statusMessage : statusMessage}</p>
+        </article>
+
+        <div role="tablist" className="tabs tabs-boxed w-fit bg-base-100 shadow">
+          {([['overview', 'Overview'], ['analytics', 'Analytics']] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={pageView === key}
+              className={`tab ${pageView === key ? 'tab-active' : ''}`}
+              onClick={() => setPageView(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {pageView === 'analytics' ? (
+          <>
+            <article className="rounded-3xl bg-base-100 p-6 shadow-xl">
+              {setFilter ?? <p className="text-sm text-base-content/70">Load stats to choose sets.</p>}
+            </article>
+            {topChampionCard}
+            {rankedHistoryCard}
+            <AnalyticsTab matches={filteredMatches} />
+          </>
+        ) : (
+          <>
+        <section className="grid gap-6 md:grid-cols-2 xl:grid-cols-5">
+          {summaryCards.map(([label, value]) => (
+            <article key={label} className="rounded-3xl bg-base-100 p-6 shadow-xl">
+              <p className="text-sm text-base-content/70">{label}</p>
+              <p className="mt-3 text-3xl font-bold">{value}</p>
+            </article>
+          ))}
+          <article className="rounded-3xl bg-base-100 p-6 shadow-xl">
+            <p className="text-sm text-base-content/70">Current Rank</p>
+            <p className="mt-3">
+              {data?.rank ? (
+                <span className={`rounded-full px-3 py-1.5 text-lg font-bold ${tierBadgeClass(data.rank.tier)}`}>
+                  {formatRankLabel(data.rank)}
+                </span>
+              ) : (
+                <span className="rounded-full bg-base-300 px-3 py-1.5 text-lg font-semibold text-base-content/70">Unranked</span>
+              )}
+            </p>
+          </article>
+        </section>
 
         <section className="flex flex-col gap-6">
-          <article className="rounded-3xl bg-base-100 p-6 shadow-xl">
-            <h2 className="text-xl font-semibold">Time Tracking Focus</h2>
-            <ul className="mt-4 space-y-3 text-sm text-base-content/80">
-              <li>• Total hours played</li>
-              <li>• Daily, weekly, and monthly time summaries</li>
-              <li>• Placement trends and win rate</li>
-              <li>• Champion and queue breakdowns</li>
-            </ul>
-            <div className="mt-6 rounded-2xl border border-base-300 bg-base-200 p-4 text-sm">
-              <p className="font-semibold">Top champion</p>
-              <p className="mt-1 text-base-content/80">{data?.summary.topChampion ?? 'Waiting for a search result…'}</p>
-            </div>
-            {filteredSummary && (
-              <div className="mt-6 rounded-2xl border border-base-300 bg-base-200 p-4 text-sm">
-                <p className="font-semibold">Selected set summary</p>
-                <ul className="mt-2 space-y-1 text-base-content/80">
-                  <li>Games: {filteredSummary.totalGames}</li>
-                  <li>Hours: {filteredSummary.totalHours.toFixed(1)}</li>
-                  <li>Avg placement: {filteredSummary.averagePlacement.toFixed(2)}</li>
-                  <li>Win rate: {filteredSummary.winRate.toFixed(1)}%</li>
-                  <li>Top champion: {filteredSummary.topChampion}</li>
-                </ul>
-              </div>
-            )}
-            {setFilter}
-          </article>
+          {setFilter ? (
+            <article className="rounded-3xl bg-base-100 p-6 shadow-xl">{setFilter}</article>
+          ) : null}
 
           <article className="rounded-3xl bg-base-100 p-6 shadow-xl">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
