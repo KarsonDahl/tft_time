@@ -21,7 +21,7 @@ import { formatChampionName, formatItemName, formatTraitName } from './tftFormat
 
 const CDRAGON_URL = 'https://raw.communitydragon.org/latest/cdragon/tft/en_us.json';
 const LOCAL_CDRAGON_PATH = path.join(process.cwd(), 'data', 'riot', 'communitydragon-tft-en_us.json');
-const CACHE_KEY = 'tft:cdragon:namemaps:v7';
+const CACHE_KEY = 'tft:cdragon:namemaps:v8';
 const CACHE_TTL_SECONDS = 60 * 60 * 24; // 24h — the dump only changes when a patch ships
 const FETCH_TIMEOUT_MS = 10_000;
 
@@ -130,6 +130,83 @@ function buildNameMaps(data: RawCDragonTft): TftNameMaps {
     return { traits, items, champions, itemIcons, championIcons, traitIcons, builtAt: Date.now() };
 }
 
+// ---------------------------------------------------------------------------
+// Data Dragon fallback
+//
+// CommunityDragon's dump can lag a new set by days/weeks. Data Dragon (the
+// dragontail tarball's contents, also served per-file from the CDN) ships a
+// new set's names and images immediately, but uses different ids
+// (e.g. "DA_19_Ahri"). We add its entries only where CommunityDragon has none,
+// keyed both by Data Dragon id and by a canonical alias ("~ahri") so lookups by
+// the match API's apiName can still find them.
+// ---------------------------------------------------------------------------
+const DDRAGON_BASE = 'https://ddragon.leagueoflegends.com';
+
+function canonicalKey(id?: string): string {
+    return (id ?? '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '')
+        .replace(/^(tftd*|da)/, '')
+        .replace(/^d+/, '')
+        .replace(/uniquetrait/g, '')
+        .replace(/19/g, '');
+}
+
+type DdragonEntry = { id?: string; name?: string; image?: { full?: string; icon?: string; group?: string } };
+
+async function fetchDdragonJson<T>(url: string, signal: AbortSignal): Promise<T | null> {
+    try {
+        const res = await fetch(url, { signal, cache: 'no-store' });
+        return res.ok ? ((await res.json()) as T) : null;
+    } catch {
+        return null;
+    }
+}
+
+async function supplementWithDdragon(maps: TftNameMaps): Promise<TftNameMaps> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+    try {
+        const versions = await fetchDdragonJson<string[]>(`${DDRAGON_BASE}/api/versions.json`, controller.signal);
+        const version = versions?.[0];
+        if (!version) return maps;
+
+        const sources = [
+            { file: 'tft-champion', names: maps.champions, icons: maps.championIcons, preferIcon: true },
+            { file: 'tft-trait', names: maps.traits, icons: maps.traitIcons, preferIcon: false },
+            { file: 'tft-item', names: maps.items, icons: maps.itemIcons, preferIcon: false },
+        ];
+        await Promise.all(
+            sources.map(async ({ file, names, icons, preferIcon }) => {
+                const json = await fetchDdragonJson<{ data?: Record<string, DdragonEntry> }>(
+                    `${DDRAGON_BASE}/cdn/${version}/data/en_US/${file}.json`,
+                    controller.signal,
+                );
+                for (const entry of Object.values(json?.data ?? {})) {
+                    if (!entry.id) continue;
+                    const alias = '~' + canonicalKey(entry.id);
+                    if (entry.name) {
+                        names[entry.id] ??= entry.name;
+                        names[alias] ??= entry.name;
+                    }
+                    const image = entry.image;
+                    const fileName = (preferIcon ? image?.icon : undefined) ?? image?.full;
+                    if (fileName && image?.group) {
+                        const url = `${DDRAGON_BASE}/cdn/${version}/img/${image.group}/${fileName}`;
+                        icons[entry.id] ??= url;
+                        icons[alias] ??= url;
+                    }
+                }
+            }),
+        );
+    } catch (err) {
+        console.warn('[tftData] Data Dragon supplement failed', err);
+    } finally {
+        clearTimeout(timeout);
+    }
+    return maps;
+}
+
 async function readLocalMaps(): Promise<RawCDragonTft | null> {
     try {
         const raw = await readFile(LOCAL_CDRAGON_PATH, 'utf8');
@@ -149,10 +226,10 @@ async function fetchRemoteMaps(): Promise<TftNameMaps> {
             throw new Error(`CommunityDragon TFT data fetch failed (${response.status} ${response.statusText})`);
         }
         const data = (await response.json()) as RawCDragonTft;
-        return buildNameMaps(data);
+        return await supplementWithDdragon(buildNameMaps(data));
     } catch (err) {
         const localData = await readLocalMaps();
-        if (localData) return buildNameMaps(localData);
+        if (localData) return supplementWithDdragon(buildNameMaps(localData));
         throw err;
     } finally {
         clearTimeout(timeout);
@@ -210,7 +287,7 @@ export function lookupDisplayName(
     if (!apiName) return fallback;
 
     const entries = maps?.[category] ?? {};
-    const direct = entries[apiName];
+    const direct = entries[apiName] ?? entries['~' + canonicalKey(apiName)];
     if (direct) return direct;
 
     const normalizedInput = normalizeLookupKey(apiName);
@@ -241,7 +318,7 @@ export function lookupIconUrl(
     if (!apiName || !maps) return undefined;
 
     const entries = category === 'champions' ? maps.championIcons : category === 'traits' ? maps.traitIcons : maps.itemIcons;
-    const direct = entries[apiName];
+    const direct = entries[apiName] ?? entries['~' + canonicalKey(apiName)];
     if (direct) return direct;
 
     const normalizedInput = normalizeLookupKey(apiName);

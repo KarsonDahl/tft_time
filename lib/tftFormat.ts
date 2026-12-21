@@ -67,6 +67,8 @@ export const TFT_SET_NAMES: Record<number, string> = {
     15: 'K.O. Coliseum',
     16: 'Lore & Legends',
     17: 'Space Gods',
+    18: 'Enchanted Wilds',
+    19: 'Prismatic Tour',
 };
 
 /** "TFTSet17" / "TFTSet13_Evolved" -> "Space Gods (17)". */
