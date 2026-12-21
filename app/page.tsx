@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NameFixMap } from '@/app/api/tft-names/route';
 import { formatRoundLabel, formatSetLabel } from '@/lib/tftFormat';
 import { buildRankTrendBySet } from '@/lib/rankTrend';
+import AnalyticsTab from '@/app/components/AnalyticsTab';
 
 type MatchSummary = {
   id: string;
@@ -201,6 +202,7 @@ export default function Home() {
   const [data, setData] = useState<ApiResponse | null>(null);
   const [selectedSets, setSelectedSets] = useState<string[]>([]);
   const [activeRankTab, setActiveRankTab] = useState<'history' | 'trend'>('history');
+  const [pageView, setPageView] = useState<'overview' | 'analytics'>('overview');
   const [historyLimit, setHistoryLimit] = useState<10 | 25 | 50>(10);
   const [trackingMore, setTrackingMore] = useState(false);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
@@ -463,6 +465,44 @@ export default function Home() {
 
   const hasMoreMatchesToAdd = Boolean(data && (data.totalKnownGames ?? 0) > (data.summary?.totalGames ?? 0));
 
+  const setFilter = setSummaries.length > 0 ? (
+              <div className="space-y-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-sm font-semibold">Set breakdown</p>
+                  <button
+                    type="button"
+                    className="btn btn-xs btn-ghost"
+                    onClick={() => setSelectedSets(setSummaries.map((entry) => entry.patch))}
+                  >
+                    All sets
+                  </button>
+                </div>
+                <p className="text-xs text-base-content/60">Choose one or more sets to filter the session list and analytics.</p>
+                <div className="flex flex-wrap gap-2">
+                  {setSummaries.map((entry) => {
+                    const checked = selectedSets.includes(entry.patch);
+                    return (
+                      <label key={entry.patch} className="flex cursor-pointer items-center gap-2 rounded-full border border-base-300 bg-base-200 px-3 py-2 text-xs font-medium text-base-content/80">
+                        <input
+                          type="checkbox"
+                          className="checkbox checkbox-xs"
+                          checked={checked}
+                          onChange={() =>
+                            setSelectedSets((current) =>
+                              current.includes(entry.patch)
+                                ? current.filter((patch) => patch !== entry.patch)
+                                : [...current, entry.patch],
+                            )
+                          }
+                        />
+                        {formatSetLabel(entry.patch)} ({entry.totalGames})
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+  ) : null;
+
   return (
     <main className="min-h-screen bg-base-200 text-base-content">
       <section className="mx-auto flex min-h-screen max-w-7xl flex-col gap-8 px-6 py-10 lg:px-10">
@@ -534,6 +574,30 @@ export default function Home() {
           <p className="mt-3 text-sm text-base-content/70">{loading ? 'Status: ' + statusMessage : statusMessage}</p>
         </article>
 
+        <div role="tablist" className="tabs tabs-boxed w-fit bg-base-100 shadow">
+          {([['overview', 'Overview'], ['analytics', 'Analytics']] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={pageView === key}
+              className={`tab ${pageView === key ? 'tab-active' : ''}`}
+              onClick={() => setPageView(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {pageView === 'analytics' ? (
+          <>
+            <article className="rounded-3xl bg-base-100 p-6 shadow-xl">
+              {setFilter ?? <p className="text-sm text-base-content/70">Load stats to choose sets.</p>}
+            </article>
+            <AnalyticsTab matches={filteredMatches} />
+          </>
+        ) : (
+          <>
         <section className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
           {summaryCards.map(([label, value]) => (
             <article key={label} className="rounded-3xl bg-base-100 p-6 shadow-xl">
@@ -716,43 +780,7 @@ export default function Home() {
                 </ul>
               </div>
             )}
-            {setSummaries.length > 0 && (
-              <div className="mt-6 space-y-3">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-sm font-semibold">Set breakdown</p>
-                  <button
-                    type="button"
-                    className="btn btn-xs btn-ghost"
-                    onClick={() => setSelectedSets(setSummaries.map((entry) => entry.patch))}
-                  >
-                    All sets
-                  </button>
-                </div>
-                <p className="text-xs text-base-content/60">Choose one or more sets to filter the session list below.</p>
-                <div className="flex flex-wrap gap-2">
-                  {setSummaries.map((entry) => {
-                    const checked = selectedSets.includes(entry.patch);
-                    return (
-                      <label key={entry.patch} className="flex cursor-pointer items-center gap-2 rounded-full border border-base-300 bg-base-200 px-3 py-2 text-xs font-medium text-base-content/80">
-                        <input
-                          type="checkbox"
-                          className="checkbox checkbox-xs"
-                          checked={checked}
-                          onChange={() =>
-                            setSelectedSets((current) =>
-                              current.includes(entry.patch)
-                                ? current.filter((patch) => patch !== entry.patch)
-                                : [...current, entry.patch],
-                            )
-                          }
-                        />
-                        {formatSetLabel(entry.patch)} ({entry.totalGames})
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+            {setFilter}
           </article>
 
           <article className="rounded-3xl bg-base-100 p-6 shadow-xl">
@@ -940,6 +968,8 @@ export default function Home() {
           </article>
 
         </section>
+          </>
+        )}
       </section>
     </main>
   );
