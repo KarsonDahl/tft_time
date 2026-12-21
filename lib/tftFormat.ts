@@ -49,3 +49,31 @@ export function formatRoundLabel(round?: number) {
     const roundInStage = ((round - 5) % 7) + 1;
     return `${stage}-${roundInStage}`;
 }
+
+
+/**
+ * Display names for TFT sets, keyed by set number. Add new sets here as they
+ * ship; unknown numbers fall back to "Set N".
+ */
+export const TFT_SET_NAMES: Record<number, string> = {
+    7: 'Dragonlands',
+    8: 'Monsters Attack!',
+    9: 'Runeterra Reforged',
+    10: 'Remix Rumble',
+    11: 'Inkborn Fables',
+    12: 'Magic n\' Mayhem',
+    13: 'Into the Arcane',
+    14: 'Cyber City',
+    15: 'K.O. Coliseum',
+    16: 'Lore & Legends',
+    17: 'Space Gods',
+};
+
+/** "TFTSet17" / "TFTSet13_Evolved" -> "Space Gods (17)". */
+export function formatSetLabel(coreName?: string) {
+    const num = coreName?.match(/^TFTSet(\d+)/i)?.[1];
+    if (!num) return coreName || 'Unknown set';
+    const n = Number(num);
+    const name = TFT_SET_NAMES[n];
+    return name ? `${name} (${n})` : `Set ${n}`;
+}
