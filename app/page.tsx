@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NameFixMap } from '@/app/api/tft-names/route';
-import { formatRoundLabel } from '@/lib/tftFormat';
+import { formatRoundLabel, formatSetLabel } from '@/lib/tftFormat';
 import { buildRankTrendBySet } from '@/lib/rankTrend';
 
 type MatchSummary = {
@@ -201,6 +201,7 @@ export default function Home() {
   const [data, setData] = useState<ApiResponse | null>(null);
   const [selectedSets, setSelectedSets] = useState<string[]>([]);
   const [activeRankTab, setActiveRankTab] = useState<'history' | 'trend'>('history');
+  const [historyLimit, setHistoryLimit] = useState<10 | 25 | 50>(10);
   const [trackingMore, setTrackingMore] = useState(false);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [nameFixMap, setNameFixMap] = useState<NameFixMap | null>(null);
@@ -627,7 +628,7 @@ export default function Home() {
                         return (
                           <div key={group.patch} className="rounded-xl border border-base-300 bg-base-100 px-3 py-3">
                             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                              <span className="text-sm font-semibold">{group.patch}</span>
+                              <span className="text-sm font-semibold">{formatSetLabel(group.patch)}</span>
                               <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tierBadgeClass(peakSnapshot?.tier)}`}>
                                 {peakSnapshot ? formatRankLabel(peakSnapshot) : 'Unranked'}
                               </span>
@@ -653,7 +654,7 @@ export default function Home() {
                       <div key={group.patch} className="rounded-2xl border border-base-300 bg-base-200/70 p-4">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div>
-                            <p className="text-sm font-semibold">{group.patch}</p>
+                            <p className="text-sm font-semibold">{formatSetLabel(group.patch)}</p>
                             <p className="text-xs text-base-content/60">Per-match ranked standing for this set.</p>
                           </div>
                           <span className="text-xs font-medium text-base-content/70">
@@ -745,7 +746,7 @@ export default function Home() {
                             )
                           }
                         />
-                        {entry.patch} ({entry.totalGames})
+                        {formatSetLabel(entry.patch)} ({entry.totalGames})
                       </label>
                     );
                   })}
@@ -771,12 +772,26 @@ export default function Home() {
             ) : null}
             <p className="mt-2 text-xs text-base-content/60">
               {selectedSets.length
-                ? `Showing ${filteredMatches.length} of ${data?.matches?.length ?? 0} games for ${selectedSets.join(', ')}.`
+                ? `Showing ${Math.min(historyLimit, filteredMatches.length)} of ${data?.matches?.length ?? 0} games for ${selectedSets.map(formatSetLabel).join(', ')}.`
                 : 'Select one or more sets to view recent matches.'}
             </p>
-            <div className="mt-6 space-y-2">
+            <div role="tablist" className="tabs tabs-boxed mt-4 w-fit">
+              {([10, 25, 50] as const).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="tab"
+                  aria-selected={historyLimit === n}
+                  className={`tab ${historyLimit === n ? 'tab-active' : ''}`}
+                  onClick={() => setHistoryLimit(n)}
+                >
+                  Last {n}
+                </button>
+              ))}
+            </div>
+            <div className="mt-4 space-y-2">
               {selectedSets.length ? (
-                filteredMatches.map((match) => (
+                filteredMatches.slice(0, historyLimit).map((match) => (
                   <div key={match.id} className="flex items-stretch gap-4 rounded-2xl border border-base-300 p-4">
                     <div className={`flex w-14 shrink-0 flex-col items-center justify-center self-stretch rounded-xl text-sm font-black ${placementBadgeClass(match.placement)}`}>
                       <span className="text-lg leading-none">{match.placement}</span>
@@ -785,7 +800,7 @@ export default function Home() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold">{match.queue} · {match.patch}</span>
+                          <span className="text-sm font-semibold">{match.queue} · {formatSetLabel(match.patch)}</span>
                           {match.rankedSnapshot ? (
                             <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${tierBadgeClass(match.rankedSnapshot.tier)}`}>
                               {formatRankLabel(match.rankedSnapshot)}
