@@ -290,7 +290,7 @@ export default function Home() {
     if (!summoner) return;
     setLoading(true);
     setError('');
-    setStatusMessage('Clearing cached stats for this account…');
+    setStatusMessage('Clearing the 10 most recent cached matches…');
 
     try {
       const response = await fetch(`/api/riot/clear-cache?summoner=${encodeURIComponent(summoner)}&region=${encodeURIComponent(region)}`, {
@@ -300,8 +300,8 @@ export default function Home() {
       if (!response.ok || !json.ok) {
         throw new Error(json.error ?? 'Unable to clear cache.');
       }
-      setStatusMessage('Cache cleared. Reloading stats…');
-      await loadStats('auto');
+      setStatusMessage('Recent matches cleared. Re-fetching them from Riot…');
+      await loadStats('fetch-missing');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error');
       setStatusMessage('Unable to clear the cache.');
@@ -508,7 +508,7 @@ export default function Home() {
                 {loading ? 'Loading…' : 'Load stats'}
               </button>
               <button className="btn btn-outline btn-warning" onClick={() => void resetCache()} disabled={loading}>
-                {loading ? 'Clearing…' : 'Reset cache'}
+                {loading ? 'Clearing…' : 'Reset last 10'}
               </button>
               {hasMoreMatchesToAdd ? (
                 <button
@@ -930,8 +930,6 @@ export default function Home() {
                       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-base-content/60">
                         {typeof match.level === 'number' ? <span>Level {match.level}</span> : null}
                         {typeof match.lastRound === 'number' ? <span>Survived to {formatRoundLabel(match.lastRound)}</span> : null}
-                        {typeof match.totalDamageToPlayers === 'number' ? <span>{match.totalDamageToPlayers} dmg to players</span> : null}
-                        {typeof match.playersEliminated === 'number' ? <span>{match.playersEliminated} eliminated</span> : null}
                         {typeof match.goldLeft === 'number' ? <span>{match.goldLeft} gold left</span> : null}
                       </div>
                     </div>
