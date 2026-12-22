@@ -51,9 +51,9 @@ function Columns({ items, format = (v: number) => String(v) }: { items: Array<{ 
         <div key={item.label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={item.tip}>
           <span className="text-[10px] tabular-nums text-base-content/60">{item.value > 0 ? format(item.value) : ''}</span>
           {item.segments ? (
-            // Stacked by placement: 1st at the bottom, 8th at the top.
+            // Stacked by placement: 1st at the top, 8th at the bottom (worse = lower).
             <div
-              className="flex w-full flex-col-reverse overflow-hidden rounded-t-md"
+              className="flex w-full flex-col overflow-hidden rounded-t-md"
               style={{ height: `${(item.value / max) * 100}%`, minHeight: item.value > 0 ? 3 : 0 }}
             >
               {item.segments.map((amount, i) =>
