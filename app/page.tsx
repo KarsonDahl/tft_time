@@ -202,7 +202,6 @@ export default function Home() {
   const [error, setError] = useState('');
   const [data, setData] = useState<ApiResponse | null>(null);
   const [selectedSets, setSelectedSets] = useState<string[]>([]);
-  const [activeRankTab, setActiveRankTab] = useState<'history' | 'trend'>('history');
   const [pageView, setPageView] = useState<'overview' | 'analytics'>('overview');
   const [historyLimit, setHistoryLimit] = useState<10 | 25 | 50>(10);
   const [trackingMore, setTrackingMore] = useState(false);
@@ -513,25 +512,9 @@ export default function Home() {
                   Track the latest standing for each set independently and compare it against past peak ranks.
                 </p>
               </div>
-              <div role="tablist" className="tabs tabs-boxed">
-                <button
-                  type="button"
-                  className={`tab ${activeRankTab === 'history' ? 'tab-active' : ''}`}
-                  onClick={() => setActiveRankTab('history')}
-                >
-                  History
-                </button>
-                <button
-                  type="button"
-                  className={`tab ${activeRankTab === 'trend' ? 'tab-active' : ''}`}
-                  onClick={() => setActiveRankTab('trend')}
-                >
-                  Trend
-                </button>
-              </div>
             </div>
 
-            {activeRankTab === 'history' ? (
+            {(
               <div className="mt-6 grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
                 <div className="rounded-2xl border border-base-300 bg-base-200/70 p-4">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -605,48 +588,6 @@ export default function Home() {
                     <p className="mt-4 text-sm text-base-content/60">No set-specific ranked history is available yet.</p>
                   )}
                 </div>
-              </div>
-            ) : (
-              <div className="mt-6 space-y-5">
-                {rankedTrendBySet.length ? (
-                  rankedTrendBySet.map((group) => {
-                    const maxScore = Math.max(...group.points.map((point: { score?: number }) => point.score ?? 0), 0);
-                    return (
-                      <div key={group.patch} className="rounded-2xl border border-base-300 bg-base-200/70 p-4">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div>
-                            <p className="text-sm font-semibold">{formatSetLabel(group.patch)}</p>
-                            <p className="text-xs text-base-content/60">Per-match ranked standing for this set.</p>
-                          </div>
-                          <span className="text-xs font-medium text-base-content/70">
-                            Peak {group.peak?.snapshot ? formatRankLabel(group.peak.snapshot) : 'Unranked'}
-                          </span>
-                        </div>
-                        <div className="mt-4 flex items-end gap-2 overflow-x-auto pb-2">
-                          {group.points.map((point: { snapshot?: RankSnapshot | null; score?: number; id: string; playedAt: number }) => {
-                            const snapshot = point.snapshot;
-                            const height = maxScore > 0 ? Math.max(12, ((point.score ?? 0) / maxScore) * 100) : 12;
-                            return (
-                              <div key={point.id} className="flex min-w-[3.5rem] flex-1 flex-col items-center gap-2">
-                                <div className="flex h-32 w-full items-end justify-center rounded-xl bg-base-100 p-1">
-                                  <div className={`w-full rounded-lg ${snapshot ? tierBadgeClass(snapshot.tier).split(' ')[0] : 'bg-base-300'}`} style={{ height: `${height}%` }} />
-                                </div>
-                                <div className="text-center">
-                                  <p className="text-[10px] font-semibold">{formatPlayedAt(point.playedAt)}</p>
-                                  <p className="mt-1 text-[10px] text-base-content/60">
-                                    {snapshot ? formatRankLabel(snapshot) : 'Unranked'}
-                                  </p>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <p className="text-sm text-base-content/60">No ranked trend data is available for the current set selection yet.</p>
-                )}
               </div>
             )}
           </article>

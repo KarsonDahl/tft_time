@@ -125,7 +125,7 @@ export type TimeStats = {
     weekly: Array<{ weekStart: number; games: number; hours: number }>;
 };
 
-function startOfWeek(timestamp: number): number {
+export function startOfWeek(timestamp: number): number {
     const d = new Date(timestamp);
     d.setHours(0, 0, 0, 0);
     const daysSinceMonday = (d.getDay() + 6) % 7;

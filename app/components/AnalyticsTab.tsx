@@ -5,6 +5,7 @@ import {
   performanceStats,
   placementStats,
   rollingTrend,
+  startOfWeek,
   timeStats,
   topTraits,
   topUnits,
@@ -42,17 +43,29 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 /** Vertical bar chart. Each bar carries a native tooltip (title) and a visible value. */
-function Columns({ items, format = (v: number) => String(v) }: { items: Array<{ label: string; value: number; tip: string; color?: string }>; format?: (v: number) => string }) {
+function Columns({ items, format = (v: number) => String(v) }: { items: Array<{ label: string; value: number; tip: string; color?: string; segments?: number[] }>; format?: (v: number) => string }) {
   const max = Math.max(1, ...items.map((i) => i.value));
   return (
     <div className="flex h-40 items-end gap-1.5" role="img" aria-label="Bar chart">
       {items.map((item) => (
         <div key={item.label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1" title={item.tip}>
           <span className="text-[10px] tabular-nums text-base-content/60">{item.value > 0 ? format(item.value) : ''}</span>
-          <div
-            className={`w-full rounded-t-md ${item.color ? '' : 'bg-primary'}`}
-            style={{ height: `${(item.value / max) * 100}%`, minHeight: item.value > 0 ? 3 : 0, backgroundColor: item.color }}
-          />
+          {item.segments ? (
+            // Stacked by placement: 1st at the bottom, 8th at the top.
+            <div
+              className="flex w-full flex-col-reverse overflow-hidden rounded-t-md"
+              style={{ height: `${(item.value / max) * 100}%`, minHeight: item.value > 0 ? 3 : 0 }}
+            >
+              {item.segments.map((amount, i) =>
+                amount > 0 ? <div key={i} style={{ flexGrow: amount, flexBasis: 0, backgroundColor: PLACEMENT_COLORS[i] }} /> : null,
+              )}
+            </div>
+          ) : (
+            <div
+              className={`w-full rounded-t-md ${item.color ? '' : 'bg-primary'}`}
+              style={{ height: `${(item.value / max) * 100}%`, minHeight: item.value > 0 ? 3 : 0, backgroundColor: item.color }}
+            />
+          )}
           <span className="flex h-3 w-0 justify-center whitespace-nowrap text-[10px] text-base-content/60">{item.label}</span>
         </div>
       ))}
@@ -214,6 +227,23 @@ export default function AnalyticsTab({ matches }: { matches: AnalyticsMatch[] })
   const traits = useMemo(() => topTraits(matches), [matches]);
   const time = useMemo(() => timeStats(matches), [matches]);
   const perf = useMemo(() => performanceStats(matches), [matches]);
+  // Per-bucket placement mix so the time charts can be colored by how those games went.
+  const mix = useMemo(() => {
+    const weekly = new Map<number, number[]>();
+    const weekday = Array.from({ length: 7 }, () => Array<number>(8).fill(0));
+    const hour = Array.from({ length: 24 }, () => Array<number>(8).fill(0));
+    for (const m of matches) {
+      if (!m.playedAt || m.placement < 1 || m.placement > 8) continue;
+      const d = new Date(m.playedAt);
+      const wk = startOfWeek(m.playedAt);
+      const arr = weekly.get(wk) ?? Array<number>(8).fill(0);
+      arr[m.placement - 1] += m.durationMinutes / 60;
+      weekly.set(wk, arr);
+      weekday[d.getDay()][m.placement - 1] += 1;
+      hour[d.getHours()][m.placement - 1] += 1;
+    }
+    return { weekly, weekday, hour };
+  }, [matches]);
 
   if (!matches.length) {
     return (
@@ -273,12 +303,21 @@ export default function AnalyticsTab({ matches }: { matches: AnalyticsMatch[] })
         title="Time played"
         subtitle={`${time.totalHours.toFixed(1)} h total · avg game ${time.avgGameMinutes.toFixed(0)} min · longest ${time.longestGameMinutes.toFixed(0)} min`}
       >
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-base-content/60">
+          <span>Bars colored by placement:</span>
+          {ORDINALS.map((o, i) => (
+            <span key={o} className="flex items-center gap-1">
+              <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: PLACEMENT_COLORS[i] }} />
+              {o}
+            </span>
+          ))}
+        </div>
         <p className="mb-2 text-xs font-semibold text-base-content/70">Hours per week (last 12 weeks)</p>
         <Columns
           format={(v) => v.toFixed(1)}
           items={time.weekly.map((w) => {
             const label = new Date(w.weekStart).toLocaleDateString(undefined, { month: 'numeric', day: 'numeric' });
-            return { label, value: w.hours, tip: `Week of ${label}: ${w.hours.toFixed(1)} h, ${w.games} games` };
+            return { label, value: w.hours, segments: mix.weekly.get(w.weekStart), tip: `Week of ${label}: ${w.hours.toFixed(1)} h, ${w.games} games` };
           })}
         />
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -288,6 +327,7 @@ export default function AnalyticsTab({ matches }: { matches: AnalyticsMatch[] })
               items={time.byWeekday.map((d, i) => ({
                 label: WEEKDAYS[i],
                 value: d.games,
+                segments: mix.weekday[i],
                 tip: `${WEEKDAYS[i]}: ${d.games} games, ${d.hours.toFixed(1)} h`,
               }))}
             />
@@ -298,6 +338,7 @@ export default function AnalyticsTab({ matches }: { matches: AnalyticsMatch[] })
               items={time.byHour.map((count, h) => ({
                 label: h % 3 === 0 ? hourLabel(h) : '',
                 value: count,
+                segments: mix.hour[h],
                 tip: `${hourRange(h)}–${hourRange((h + 1) % 24)}: ${count} game${count === 1 ? '' : 's'}`,
               }))}
               format={() => ''}
