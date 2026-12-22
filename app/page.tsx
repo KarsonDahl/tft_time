@@ -5,6 +5,7 @@ import type { NameFixMap } from '@/app/api/tft-names/route';
 import { formatRoundLabel, formatSetLabel } from '@/lib/tftFormat';
 import { buildRankTrendBySet } from '@/lib/rankTrend';
 import AnalyticsTab from '@/app/components/AnalyticsTab';
+import EstimatedRankCard from '@/app/components/EstimatedRankCard';
 
 type MatchSummary = {
   id: string;
@@ -759,6 +760,7 @@ export default function Home() {
               {setFilter ?? <p className="text-sm text-base-content/70">Load stats to choose sets.</p>}
             </article>
             {topChampionCard}
+            <EstimatedRankCard matches={data?.matches ?? []} />
             {rankedHistoryCard}
             <AnalyticsTab matches={filteredMatches} />
           </>
